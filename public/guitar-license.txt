@@ -1,0 +1,6 @@
+吉他录音：Karoryfer Shinyguitar 拱面吉他
+演奏与采样：D. Smolken
+采样及乐器映射：https://github.com/sfzinstruments/karoryfer.shinyguitar
+授权：CC0 1.0 Universal
+原始许可：https://github.com/sfzinstruments/karoryfer.shinyguitar/blob/master/LICENSE
+本项目的加工：使用单一演奏力度的原始采样，混音为单声道，校准音高与音量，移调并剪辑成逐键 WAV。

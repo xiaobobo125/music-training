@@ -1,0 +1,7 @@
+电钢琴录音：1977 Rhodes Mark I Stage 73，jRhodes3 系列
+采样作者：Jeffrey Learman
+原始录音与项目：https://github.com/sfzinstruments/jlearman.jRhodes3c
+系列作品署名要求：https://github.com/sfzinstruments/jlearman.jRhodes3d
+授权：CC BY 4.0
+许可全文：https://creativecommons.org/licenses/by/4.0/
+本项目的加工：将单声道循环采样转为 WAV，校准音高与音量，移调并剪辑成逐键音频。

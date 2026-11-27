@@ -1,0 +1,6 @@
+钢琴录音：Salamander Grand Piano（Yamaha C5）
+录音作者：Alexander Holm
+原始录音及说明：https://github.com/Tonejs/audio/tree/master/salamander
+授权：知识共享署名 3.0 未本地化版本（CC BY 3.0）
+许可全文：https://creativecommons.org/licenses/by/3.0/legalcode
+本项目的加工：选取录音，混合为单声道，裁剪、移调、校正音高、调整音量及收尾，并打包为本地音频。
