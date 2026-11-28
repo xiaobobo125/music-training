@@ -4,9 +4,10 @@ import { answerKey, createRound, groupOf, groups, intervalEndLabel, modes, noteL
 import { instruments, playNotes, stopSound, type Instrument } from './engine/audioEngine.ts'
 import { readRounds, saveRound, summarize, type RecordEntry } from './services/storageService.ts'
 import { Icon, WaveDisplay } from './components/Visual.tsx'
+import { ContinuousTraining } from './components/ContinuousTraining.tsx'
 import './style.css'
 
-type Page = 'home' | 'training' | 'stats' | 'result'
+type Page = 'home' | 'training' | 'stats' | 'result' | 'continuous'
 type Summary = ReturnType<typeof summarize>
 
 function GroupPicker({ group, choose }: { group: Group; choose: (m: Mode) => void }) {
@@ -75,7 +76,9 @@ function Statistics({ group, choose, stats }: { group: Group; choose: (m: Mode) 
 }
 
 function App() {
-  const [page, setPage] = useState<Page>('home')
+  const [page, setPage] = useState<Page>(() => location.hash === '#continuous' ? 'continuous' : 'home')
+  const pageRef = useRef(page)
+  pageRef.current = page
   const [mode, setMode] = useState<Mode>('basic')
   const [instrument, setInstrument] = useState<Instrument>(() => {
     try {
@@ -107,7 +110,7 @@ function App() {
     }
     sync()
     window.addEventListener('storage', sync)
-    const hide = () => { if (document.hidden) stopSound() }
+    const hide = () => { if (document.hidden && pageRef.current !== 'continuous') stopSound() }
     document.addEventListener('visibilitychange', hide)
     return () => { window.removeEventListener('storage', sync); document.removeEventListener('visibilitychange', hide); stopSound() }
   }, [])
@@ -163,10 +166,12 @@ function App() {
   }
   const score = record.current?.answers.filter(a => a.correct).length ?? 0
   return <><header><div className="header-inner"><div className="brand"><i><Icon name="wave" size={24} /></i>音场<span>听力工作室</span></div>
-    <nav aria-label="主导航"><button aria-current={page !== 'stats' ? 'page' : undefined} onClick={() => { if (page !== 'training') navigate('home') }}><Icon name="console" size={17} />训练台</button><button aria-current={page === 'stats' ? 'page' : undefined} onClick={() => navigate('stats')}><Icon name="chart" size={17} />统计</button></nav></div></header>
+    <nav aria-label="主导航"><button aria-current={page !== 'stats' && page !== 'continuous' ? 'page' : undefined} onClick={() => { if (page !== 'training') navigate('home') }}><Icon name="console" size={17} />训练台</button><button aria-current={page === 'continuous' ? 'page' : undefined} onClick={() => navigate('continuous')}>连续练耳</button><button aria-current={page === 'stats' ? 'page' : undefined} onClick={() => navigate('stats')}><Icon name="chart" size={17} />统计</button></nav></div></header>
     <main>{notice && <p role="alert">{notice}</p>}
       {page === 'home' && <Home mode={mode} choose={setMode} instrument={instrument} chooseInstrument={chooseInstrument} start={start} stats={stats} />}
+      {page === 'home' && <button className="continuous-entry" onClick={() => navigate('continuous')}>进入连续练耳<Icon name="arrow" size={17} /></button>}
       {page === 'stats' && <Statistics group={group} choose={setMode} stats={stats} />}
+      {page === 'continuous' && <ContinuousTraining goHome={() => navigate('home')} />}
       {page === 'training' && <section className="panel exercise">
         <div className="exercise-top"><button className="back" onClick={() => navigate('home')}><Icon name="back" size={16} />结束本轮</button><span>{groups[group].name} · {config.name}</span></div>
         <h1>第 {String(number).padStart(2, '0')} 题 <small>/ {config.size}</small></h1>
