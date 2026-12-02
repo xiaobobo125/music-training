@@ -5,10 +5,21 @@ import { instruments, playNotes, stopSound, type Instrument } from './engine/aud
 import { readRounds, saveRound, summarize, type RecordEntry } from './services/storageService.ts'
 import { Icon, WaveDisplay } from './components/Visual.tsx'
 import { ContinuousTraining } from './components/ContinuousTraining.tsx'
+import { HarmonyListening } from './components/HarmonyListening.tsx'
 import './style.css'
 
-type Page = 'home' | 'training' | 'stats' | 'result' | 'continuous'
+type Page = 'home' | 'training' | 'stats' | 'result' | 'continuous' | 'harmony' | 'shuffle'
 type Summary = ReturnType<typeof summarize>
+
+function listeningPage(): Page {
+  if (location.hash === '#shuffle') return 'shuffle'
+  if (location.hash === '#harmony') return 'harmony'
+  return location.hash === '#continuous' ? 'continuous' : 'home'
+}
+
+function isListening(page: Page) {
+  return page === 'continuous' || page === 'harmony' || page === 'shuffle'
+}
 
 function GroupPicker({ group, choose }: { group: Group; choose: (m: Mode) => void }) {
   return <div className="group-picker" role="group" aria-label="训练类型">{(['interval', 'pitch'] as const).map(key =>
@@ -76,7 +87,7 @@ function Statistics({ group, choose, stats }: { group: Group; choose: (m: Mode) 
 }
 
 function App() {
-  const [page, setPage] = useState<Page>(() => location.hash === '#continuous' ? 'continuous' : 'home')
+  const [page, setPage] = useState<Page>(listeningPage)
   const pageRef = useRef(page)
   pageRef.current = page
   const [mode, setMode] = useState<Mode>('basic')
@@ -110,14 +121,18 @@ function App() {
     }
     sync()
     window.addEventListener('storage', sync)
-    const hide = () => { if (document.hidden && pageRef.current !== 'continuous') stopSound() }
+    const hide = () => { if (document.hidden && !isListening(pageRef.current)) stopSound() }
+    const followHash = () => { playId.current++; stopSound(); setPage(listeningPage()); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', followHash)
     document.addEventListener('visibilitychange', hide)
-    return () => { window.removeEventListener('storage', sync); document.removeEventListener('visibilitychange', hide); stopSound() }
+    return () => { window.removeEventListener('storage', sync); window.removeEventListener('hashchange', followHash); document.removeEventListener('visibilitychange', hide); stopSound() }
   }, [])
 
   function navigate(to: Page) {
     playId.current++
     stopSound()
+    const hash = isListening(to) ? '#' + to : ''
+    if (location.hash !== hash) history.pushState(null, '', location.pathname + location.search + hash)
     setPage(to)
     window.scrollTo(0, 0)
   }
@@ -166,12 +181,17 @@ function App() {
   }
   const score = record.current?.answers.filter(a => a.correct).length ?? 0
   return <><header><div className="header-inner"><div className="brand"><i><Icon name="wave" size={24} /></i>音场<span>听力工作室</span></div>
-    <nav aria-label="主导航"><button aria-current={page !== 'stats' && page !== 'continuous' ? 'page' : undefined} onClick={() => { if (page !== 'training') navigate('home') }}><Icon name="console" size={17} />训练台</button><button aria-current={page === 'continuous' ? 'page' : undefined} onClick={() => navigate('continuous')}>连续练耳</button><button aria-current={page === 'stats' ? 'page' : undefined} onClick={() => navigate('stats')}><Icon name="chart" size={17} />统计</button></nav></div></header>
+    <nav aria-label="主导航"><button aria-current={page !== 'stats' && !isListening(page) ? 'page' : undefined} onClick={() => { if (page !== 'training') navigate('home') }}><Icon name="console" size={17} />训练台</button><button aria-current={page === 'continuous' ? 'page' : undefined} onClick={() => navigate('continuous')}>连续练耳</button><button aria-current={page === 'harmony' ? 'page' : undefined} onClick={() => navigate('harmony')}>音程与和弦</button><button aria-current={page === 'shuffle' ? 'page' : undefined} onClick={() => navigate('shuffle')}>随机连播</button><button aria-current={page === 'stats' ? 'page' : undefined} onClick={() => navigate('stats')}><Icon name="chart" size={17} />统计</button></nav></div></header>
     <main>{notice && <p role="alert">{notice}</p>}
       {page === 'home' && <Home mode={mode} choose={setMode} instrument={instrument} chooseInstrument={chooseInstrument} start={start} stats={stats} />}
-      {page === 'home' && <button className="continuous-entry" onClick={() => navigate('continuous')}>进入连续练耳<Icon name="arrow" size={17} /></button>}
+      {page === 'home' && <div className="listening-entries">
+        <button className="continuous-entry" onClick={() => navigate('continuous')}>进入连续练耳<Icon name="arrow" size={17} /></button>
+        <button className="continuous-entry" onClick={() => navigate('harmony')}>进入音程与和弦<Icon name="arrow" size={17} /></button>
+        <button className="continuous-entry" onClick={() => navigate('shuffle')}>进入随机连播<Icon name="arrow" size={17} /></button>
+      </div>}
       {page === 'stats' && <Statistics group={group} choose={setMode} stats={stats} />}
       {page === 'continuous' && <ContinuousTraining goHome={() => navigate('home')} />}
+      {(page === 'harmony' || page === 'shuffle') && <HarmonyListening key={page} shuffle={page === 'shuffle'} goHome={() => navigate('home')} />}
       {page === 'training' && <section className="panel exercise">
         <div className="exercise-top"><button className="back" onClick={() => navigate('home')}><Icon name="back" size={16} />结束本轮</button><span>{groups[group].name} · {config.name}</span></div>
         <h1>第 {String(number).padStart(2, '0')} 题 <small>/ {config.size}</small></h1>
