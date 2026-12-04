@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import pianoUrl from '../engine/piano.wav?url'
 import cueUrl from '../engine/harmony-cues.wav?url'
+import noteCueUrl from '../engine/note-cues.wav?url'
 import { harmonySections } from '../engine/harmony.ts'
 import { renderHarmony } from '../engine/harmonyAudio.ts'
 import { renderShuffle } from '../engine/shuffle.ts'
@@ -42,7 +43,7 @@ export function HarmonyListening({ goHome, shuffle = false }: { goHome: () => vo
     const controller = new AbortController()
     const audio = player.current!
     setError('')
-    Promise.all([loadSamples(pianoUrl, controller.signal), loadSamples(cueUrl, controller.signal)])
+    Promise.all([loadSamples(pianoUrl, controller.signal), loadSamples(shuffle ? noteCueUrl : cueUrl, controller.signal)])
       .then(result => { if (!controller.signal.aborted) setSounds(result) })
       .catch(() => { if (!controller.signal.aborted) setError('无法载入音频，请重试。') })
     return () => {
@@ -54,7 +55,7 @@ export function HarmonyListening({ goHome, shuffle = false }: { goHome: () => vo
       track.current = null
       nextRound.current = null
     }
-  }, [attempt])
+  }, [attempt, shuffle])
 
   function commitTempo() {
     const parsed = Number(draft)
@@ -118,7 +119,7 @@ export function HarmonyListening({ goHome, shuffle = false }: { goHome: () => vo
   return <section className="panel continuous">
     <div className="exercise-top"><button className="back" onClick={goHome}><Icon name="back" size={16} />返回训练台</button></div>
     <h1>{shuffle ? '随机连播' : '音程与和弦'}</h1>
-    <p className="continuous-intro">{shuffle ? '固定音序与音程、和弦交替播放。每段听完自动切换，每轮重新抽取。' : '每组先报名称，再听钢琴。四个章节依次播放，听完自动循环。'}</p>
+    <p className="continuous-intro">{shuffle ? '钢琴先弹单音，读出音名，再弹一次。和弦齐奏时听钢琴，各段自动切换。' : '每组先报名称，再听钢琴。四个章节依次播放，听完自动循环。'}</p>
     <div className="continuous-settings">
       {!shuffle && <label>跳到章节<select value={position.section} onChange={e => selectSection(Number(e.target.value))}>
         {harmonySections.map((item, i) => <option key={item.title} value={i}>{item.title}</option>)}</select></label>}

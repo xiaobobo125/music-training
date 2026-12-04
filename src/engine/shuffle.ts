@@ -22,8 +22,8 @@ export function makeShuffleRound(random = Math.random, fixedFirst = random() < .
   const segments = []
   while (sections.length) {
     const { title, examples } = draw(sections)
-    const { label, beats } = examples[Math.floor(random() * examples.length)]
-    const harmony = { label: title + ' · ' + label, cue: label.split(' · ')[0], phrases: [beats] }
+    const { label, beats, noteNames } = examples[Math.floor(random() * examples.length)]
+    const harmony = { label: title + ' · ' + label, noteNames, phrases: [beats] }
     const pair = draw(fixed)
     if (fixedFirst) segments.push(pair, harmony)
     else segments.push(harmony, pair)
@@ -33,6 +33,6 @@ export function makeShuffleRound(random = Math.random, fixedFirst = random() < .
 
 export function renderShuffle(piano: Float32Array, voice: Float32Array, tempo: number, fixedFirst?: boolean) {
   const segments = makeShuffleRound(Math.random, fixedFirst)
-  const { wav, times } = renderSegments(segments, piano, voice, tempo)
+  const { wav, times } = renderSegments(segments, piano, voice, tempo, true)
   return { wav, markers: segments.map(({ label }, i) => ({ time: times[i], label })) }
 }

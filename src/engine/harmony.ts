@@ -1,13 +1,15 @@
 import { intervalEndLabel, names, noteLabel } from './intervalGenerator.ts'
 
-type Example = { label: string; beats: number[][] }
+type Example = { label: string; beats: number[][]; noteNames?: Record<number, string> }
 
 const intervals = [4, 3, 7, 5, 2, 1, 0, 12, 9, 8, 11, 10, 6].flatMap(distance =>
   [60, 65].map(root => {
     const top = root + distance
     const together = distance === 0 ? [root] : [root, top]
+    const end = intervalEndLabel(root, distance)
     return {
-      label: (names[distance] || '纯一度') + ' · ' + noteLabel(root) + '–' + intervalEndLabel(root, distance),
+      label: (names[distance] || '纯一度') + ' · ' + noteLabel(root) + '–' + end,
+      noteNames: { [top]: end.slice(0, -1) },
       beats: [[root], [top], [top], [root], together, together],
     }
   })
@@ -20,8 +22,17 @@ const qualities: [string, number[]][] = [
 ]
 const chords = [60, 65].flatMap(root => qualities.map(([quality, offsets]) => {
   const chord = offsets.map(offset => root + offset)
+  // 三和弦的五音沿用纯五度的字母，如 F 减三和弦的五音是 C♭。
+  const fifth = intervalEndLabel(root, 7).slice(0, -1)
+  const noteNames: Record<number, string> = {}
+  offsets.forEach((offset, index) => {
+    if (index === 2 && offset === 6) noteNames[chord[index]] = fifth + '♭'
+    else if (index === 2 && offset === 8) noteNames[chord[index]] = fifth + '♯'
+    else noteNames[chord[index]] = intervalEndLabel(root, offset).slice(0, -1)
+  })
   return {
     label: quality + ' · 根音 ' + noteLabel(root),
+    noteNames,
     beats: [chord, ...chord.map(note => [note]), chord],
   }
 }))

@@ -1,10 +1,12 @@
 import { harmonySections } from './harmony.ts'
 import { harmonyCueRanges } from './harmonyCueRanges.ts'
+import { noteCueRanges } from './noteCueRanges.ts'
+import { noteLabel } from './intervalGenerator.ts'
 import { renderLesson, sampleRate, type Beat } from './listening.ts'
 
-type Segment = { cue?: string; phrases: number[][][] }
+type Segment = { cue?: string; phrases: number[][][]; noteNames?: Record<number, string> }
 
-export function renderSegments(segments: Segment[], piano: Float32Array, voice: Float32Array, tempo: number) {
+export function renderSegments(segments: Segment[], piano: Float32Array, voice: Float32Array, tempo: number, speakNotes = false) {
   const beats: Beat[] = []
   const sounds = [new Float32Array(0)]
   const chords = new Map<string, number>()
@@ -27,19 +29,28 @@ export function renderSegments(segments: Segment[], piano: Float32Array, voice: 
     return id
   }
 
-  for (const { cue, phrases } of segments) {
+  function addCue([from, to]: [number, number]) {
+    const clip = voice.subarray(from, to)
+    cues.push({ offset: Math.round(beats.length * framesPerBeat), clip })
+    // 语音单独占用整拍，琴声从下一拍进入。
+    const cueBeats = Math.ceil((clip.length + sampleRate * .10) / framesPerBeat)
+    for (let i = 0; i < cueBeats; i++) beats.push({ phrase: [0], index: 0, repeat: 1 })
+  }
+
+  for (const { cue, phrases, noteNames } of segments) {
     times.push(beats.length * 60 / tempo)
-    if (cue) {
-      const [from, to] = harmonyCueRanges[cue]
-      const clip = voice.subarray(from, to)
-      cues.push({ offset: Math.round(beats.length * framesPerBeat), clip })
-      // 为整句报幕留足拍数，随后钢琴从整拍进入。
-      const cueBeats = Math.ceil((clip.length + sampleRate * .10) / framesPerBeat)
-      for (let i = 0; i < cueBeats; i++) beats.push({ phrase: [0], index: 0, repeat: 1 })
-    }
+    if (cue) addCue(harmonyCueRanges[cue])
     for (const notes of phrases) {
       const phrase = notes.map(soundFor)
-      phrase.forEach((_, index) => beats.push({ phrase, index, repeat: 1 }))
+      notes.forEach((keys, index) => {
+        const beat = { phrase, index, repeat: 1 }
+        beats.push(beat)
+        if (speakNotes && keys.length === 1) {
+          const name = noteNames?.[keys[0]] ?? noteLabel(keys[0]).slice(0, -1)
+          addCue(noteCueRanges[name])
+          beats.push(beat)
+        }
+      })
     }
   }
 
