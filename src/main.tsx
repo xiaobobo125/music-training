@@ -6,15 +6,22 @@ import { readRounds, saveRound, summarize, type RecordEntry } from './services/s
 import { Icon, WaveDisplay } from './components/Visual.tsx'
 import { ContinuousTraining } from './components/ContinuousTraining.tsx'
 import { HarmonyListening } from './components/HarmonyListening.tsx'
+import { DailyPractice, practiceModules, type Practice } from './components/DailyPractice.tsx'
 import './style.css'
 
-type Page = 'home' | 'training' | 'stats' | 'result' | 'continuous' | 'harmony' | 'shuffle'
+type Page = 'home' | 'training' | 'stats' | 'result' | 'continuous' | 'harmony' | 'shuffle' | Practice
 type Summary = ReturnType<typeof summarize>
 
 function listeningPage(): Page {
+  const practice = location.hash.slice(1)
+  if (isPractice(practice)) return practice
   if (location.hash === '#shuffle') return 'shuffle'
   if (location.hash === '#harmony') return 'harmony'
   return location.hash === '#continuous' ? 'continuous' : 'home'
+}
+
+function isPractice(page: string): page is Practice {
+  return Object.prototype.hasOwnProperty.call(practiceModules, page)
 }
 
 function isListening(page: Page) {
@@ -131,7 +138,7 @@ function App() {
   function navigate(to: Page) {
     playId.current++
     stopSound()
-    const hash = isListening(to) ? '#' + to : ''
+    const hash = isListening(to) || isPractice(to) ? '#' + to : ''
     if (location.hash !== hash) history.pushState(null, '', location.pathname + location.search + hash)
     setPage(to)
     window.scrollTo(0, 0)
@@ -184,6 +191,11 @@ function App() {
     <nav aria-label="主导航"><button aria-current={page !== 'stats' && !isListening(page) ? 'page' : undefined} onClick={() => { if (page !== 'training') navigate('home') }}><Icon name="console" size={17} />训练台</button><button aria-current={page === 'continuous' ? 'page' : undefined} onClick={() => navigate('continuous')}>连续练耳</button><button aria-current={page === 'harmony' ? 'page' : undefined} onClick={() => navigate('harmony')}>音程与和弦</button><button aria-current={page === 'shuffle' ? 'page' : undefined} onClick={() => navigate('shuffle')}>随机连播</button><button aria-current={page === 'stats' ? 'page' : undefined} onClick={() => navigate('stats')}><Icon name="chart" size={17} />统计</button></nav></div></header>
     <main>{notice && <p role="alert">{notice}</p>}
       {page === 'home' && <Home mode={mode} choose={setMode} instrument={instrument} chooseInstrument={chooseInstrument} start={start} stats={stats} />}
+      {page === 'home' && <section className="daily-modules"><h2>每日视唱练耳</h2><div>
+        {(Object.keys(practiceModules) as Practice[]).map(key => <button className="mode" key={key} onClick={() => navigate(key)}>
+          <span className="mode-text"><strong>{practiceModules[key]}</strong><small>{{ vocal: '用麦克风查看音准轨迹', rhythm: '听节奏，选出节奏谱', sight: '看简谱唱，再听示范' }[key]}</small></span><Icon name="arrow" size={17} /></button>)}
+      </div></section>}
+      {isPractice(page) && <DailyPractice key={page} module={page} goHome={() => navigate('home')} />}
       {page === 'home' && <div className="listening-entries">
         <button className="continuous-entry" onClick={() => navigate('continuous')}>进入连续练耳<Icon name="arrow" size={17} /></button>
         <button className="continuous-entry" onClick={() => navigate('harmony')}>进入音程与和弦<Icon name="arrow" size={17} /></button>

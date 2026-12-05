@@ -58,6 +58,13 @@ export function stopSound() {
 }
 
 export async function playNotes(first: number, second?: number, instrument: Instrument = 'piano') {
+  const notes = [{ key: first, at: 0 }]
+  if (second !== undefined) notes.push({ key: second, at: 0.8 })
+  return playScore(notes, instrument)
+}
+
+// 默认播放原始琴键采样；指定时值的音符使用持续音，便于听清谱面的时值。
+export async function playScore(notes: { key: number; at: number; duration?: number }[], instrument: Instrument = 'piano') {
   stopSound()
   const id = generation
   const Audio = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -71,21 +78,39 @@ export async function playNotes(first: number, second?: number, instrument: Inst
 
   await new Promise<void>((resolve, reject) => {
     const start = ctx.currentTime + 0.035
-    const notes = second === undefined ? [first] : [first, second]
     const convolver = ctx.createConvolver()
     convolver.buffer = getRoomImpulse(ctx)
     const wet = ctx.createGain()
     wet.gain.value = 0.16
     convolver.connect(wet)
     wet.connect(ctx.destination)
-    const nodes = notes.map((note, i) => {
-      const time = start + i * 0.8
+    const envelopes: GainNode[] = []
+    const nodes = notes.map(note => {
+      const time = start + note.at
+      if (note.duration !== undefined) {
+        const tone = ctx.createOscillator()
+        const gain = ctx.createGain()
+        envelopes.push(gain)
+        tone.type = 'triangle'
+        tone.frequency.value = 440 * 2 ** ((note.key - 69) / 12)
+        gain.gain.setValueAtTime(0, time)
+        gain.gain.linearRampToValueAtTime(.3, time + .008)
+        gain.gain.setValueAtTime(.3, time + note.duration * .75)
+        gain.gain.linearRampToValueAtTime(0, time + note.duration)
+        tone.connect(gain).connect(ctx.destination)
+        tone.start(time)
+        tone.stop(time + note.duration)
+        return tone
+      }
       const source = ctx.createBufferSource()
       source.buffer = buffer
       source.connect(ctx.destination)
       source.connect(convolver)
       // 每个琴键占连续的半秒，录音中已包含自然起音和收尾。
-      source.start(time, (note - firstKey) * noteDuration, noteDuration)
+      const lastKey = firstKey + Math.round(buffer.duration / noteDuration) - 1
+      const sampledKey = Math.min(lastKey, Math.max(firstKey, note.key))
+      source.playbackRate.value = 2 ** ((note.key - sampledKey) / 12)
+      source.start(time, (sampledKey - firstKey) * noteDuration, noteDuration)
       return source
     })
     let tailTimer: number | undefined
@@ -100,6 +125,7 @@ export async function playNotes(first: number, second?: number, instrument: Inst
       }
       convolver.disconnect()
       wet.disconnect()
+      for (const gain of envelopes) gain.disconnect()
       if (error) reject(error)
       else resolve()
     }
