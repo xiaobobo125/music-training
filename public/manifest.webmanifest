@@ -1,5 +1,5 @@
 {
-  "id": "./", "name": "音场 · 音程与单音听辨训练", "short_name": "音场",
+  "id": "./", "name": "音场 · 视唱练耳训练台", "short_name": "音场",
   "lang": "zh-CN", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#f8f7f4", "theme_color": "#f8f7f4",
   "icons": [

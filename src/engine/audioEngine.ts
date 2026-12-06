@@ -64,7 +64,7 @@ export async function playNotes(first: number, second?: number, instrument: Inst
 }
 
 // 默认播放原始琴键采样；指定时值的音符使用持续音，便于听清谱面的时值。
-export async function playScore(notes: { key: number; at: number; duration?: number }[], instrument: Instrument = 'piano') {
+export async function playScore(notes: { key: number; at: number; duration?: number; volume?: number }[], instrument: Instrument = 'piano') {
   stopSound()
   const id = generation
   const Audio = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -94,8 +94,9 @@ export async function playScore(notes: { key: number; at: number; duration?: num
         tone.type = 'triangle'
         tone.frequency.value = 440 * 2 ** ((note.key - 69) / 12)
         gain.gain.setValueAtTime(0, time)
-        gain.gain.linearRampToValueAtTime(.3, time + .008)
-        gain.gain.setValueAtTime(.3, time + note.duration * .75)
+        const volume = note.volume ?? .3
+        gain.gain.linearRampToValueAtTime(volume, time + .008)
+        gain.gain.setValueAtTime(volume, time + note.duration * .75)
         gain.gain.linearRampToValueAtTime(0, time + note.duration)
         tone.connect(gain).connect(ctx.destination)
         tone.start(time)
