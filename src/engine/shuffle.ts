@@ -2,14 +2,12 @@ import { harmonySections } from './harmony.ts'
 import { renderSegments } from './harmonyAudio.ts'
 import { letters, makeLesson, semitones } from './listening.ts'
 
-// 从原乐谱抽相邻的两组，每组两遍，共用同一段前缀。
+// 沿用相邻两组乐句的长度和重复方式，实际音高在抽组后分配。
 const phrases = makeLesson().filter(beat => beat.index === 0 && beat.repeat === 1).map(beat => beat.phrase)
 const fixedPairs = phrases.flatMap((first, i) => {
   const next = phrases[i + 1]
   if (next?.length !== first.length) return []
-  const notes = [first, next].map(phrase => phrase.map(degree => [60 + semitones[degree]]))
-  const phraseNames = [first, next].map(phrase => phrase.map(degree => letters[degree]).join(' '))
-  return [{ label: '固定音序 · ' + phraseNames.join(' → '), phrases: [notes[0], notes[0], notes[1], notes[1]] }]
+  return [[first, next]]
 })
 
 export function makeShuffleRound(random = Math.random, fixedFirst = random() < .5) {
@@ -24,7 +22,17 @@ export function makeShuffleRound(random = Math.random, fixedFirst = random() < .
     const { title, examples } = draw(sections)
     const { label, beats, noteNames } = examples[Math.floor(random() * examples.length)]
     const harmony = { label: title + ' · ' + label, noteNames, phrases: [beats] }
-    const pair = draw(fixed)
+    const templates = draw(fixed)
+    const pool = semitones.map((_, i) => i)
+    const order = semitones.map(() => draw(pool))
+    // 即使恰好抽到原来的七级上行音阶，也要打乱后播放。
+    if (order.slice(0, 7).every((degree, i) => degree === i)) {
+      ;[order[0], order[1]] = [order[1], order[0]]
+    }
+    const phrases = templates.map(phrase => phrase.map(degree => order[degree]))
+    const [a, b] = phrases.map(phrase => phrase.map(degree => [60 + semitones[degree]]))
+    const names = phrases.map(phrase => phrase.map(degree => letters[degree]).join(' '))
+    const pair = { label: '随机音序 · ' + names.join(' → '), phrases: [a, a, b, b] }
     if (fixedFirst) segments.push(pair, harmony)
     else segments.push(harmony, pair)
   }

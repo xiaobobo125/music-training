@@ -5,9 +5,9 @@ import { makeShuffleRound, renderShuffle } from '../src/engine/shuffle.ts'
 import { harmonySections } from '../src/engine/harmony.ts'
 import { noteCueRanges } from '../src/engine/noteCueRanges.ts'
 import { noteLabel } from '../src/engine/intervalGenerator.ts'
-import { sampleRate, semitones } from '../src/engine/listening.ts'
+import { letters, sampleRate, semitones } from '../src/engine/listening.ts'
 
-test('每轮交替播放两种听音，四章各抽一个完整听例，固定音序保留相邻两组各两遍', () => {
+test('每轮交替播放随机音序和四章听例，每组两遍，显示音名与琴键一致', () => {
   for (const random of [() => 0, () => .3, () => .99]) {
     for (const fixedFirst of [true, false]) {
       const round = makeShuffleRound(random, fixedFirst)
@@ -19,10 +19,14 @@ test('每轮交替播放两种听音，四章各抽一个完整听例，固定�
           const [a, b, c, d] = segment.phrases
           assert.deepEqual(a, b)
           assert.deepEqual(c, d)
-          assert.equal(a[0][0], 60)
           assert.deepEqual(a.slice(0, -1), c.slice(0, -1))
-          const last = semitones.indexOf(a.at(-1)[0] - 60)
-          assert.equal(c.at(-1)[0], 60 + semitones[last + 1])
+          assert.notDeepEqual(a.at(-1), c.at(-1))
+          const names = [a, c].map(phrase => phrase.map(([key]) => {
+            const degree = semitones.indexOf(key - 60)
+            assert.ok(degree >= 0)
+            return letters[degree]
+          }).join(' '))
+          assert.equal(segment.label, '随机音序 · ' + names.join(' → '))
           pairs.push(segment.label)
         } else {
           const section = harmonySections.find(section => segment.label.startsWith(section.title + ' · '))
@@ -36,6 +40,21 @@ test('每轮交替播放两种听音，四章各抽一个完整听例，固定�
     }
   }
   assert.notDeepEqual(makeShuffleRound(() => .2, true), makeShuffleRound(() => .8, true))
+})
+
+test('同一组长乐句能抽到不同音序，即使抽中原排列也会打乱', () => {
+  const firstPhrase = value => {
+    let draws = 0
+    const random = () => ++draws <= 3 ? .99 : value
+    return makeShuffleRound(random, true)[0].phrases[0].slice(0, 8).flat()
+  }
+  const scale = semitones.map(n => 60 + n)
+  const orders = [0, .5, .99].map(firstPhrase)
+  for (const order of orders) {
+    assert.deepEqual([...order].sort((a, b) => a - b), scale)
+    assert.notDeepEqual(order.slice(0, 7), scale.slice(0, 7))
+  }
+  assert.equal(new Set(orders.map(order => order.join(','))).size, orders.length)
 })
 
 test('和弦分解按三度叠置读出升降音名', () => {
