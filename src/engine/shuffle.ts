@@ -1,5 +1,5 @@
 import { harmonySections } from './harmony.ts'
-import { renderSegments } from './harmonyAudio.ts'
+import { renderSegments, type TrainingCue } from './harmonyAudio.ts'
 import { letters, makeLesson, semitones } from './listening.ts'
 
 // 沿用相邻两组乐句的长度和重复方式，实际音高在抽组后分配。
@@ -10,6 +10,8 @@ const fixedPairs = phrases.flatMap((first, i) => {
   return [[first, next]]
 })
 
+type ShuffleSegment = { label: string; trainingCue: TrainingCue; phrases: number[][][]; noteNames?: Record<number, string> }
+
 export function makeShuffleRound(random = Math.random, fixedFirst = random() < .5) {
   function draw<T>(pool: T[]) {
     return pool.splice(Math.floor(random() * pool.length), 1)[0]
@@ -17,11 +19,16 @@ export function makeShuffleRound(random = Math.random, fixedFirst = random() < .
 
   const fixed = [...fixedPairs]
   const sections = [...harmonySections]
-  const segments = []
+  const segments: ShuffleSegment[] = []
   while (sections.length) {
     const { title, examples } = draw(sections)
     const { label, beats, noteNames } = examples[Math.floor(random() * examples.length)]
-    const harmony = { label: title + ' · ' + label, noteNames, phrases: [beats] }
+    const harmony: ShuffleSegment = {
+      label: title + ' · ' + label,
+      trainingCue: title === '音程' ? '训练音程' : '训练和弦',
+      noteNames,
+      phrases: [beats],
+    }
     const templates = draw(fixed)
     const pool = semitones.map((_, i) => i)
     const order = semitones.map(() => draw(pool))
@@ -32,7 +39,7 @@ export function makeShuffleRound(random = Math.random, fixedFirst = random() < .
     const phrases = templates.map(phrase => phrase.map(degree => order[degree]))
     const [a, b] = phrases.map(phrase => phrase.map(degree => [60 + semitones[degree]]))
     const names = phrases.map(phrase => phrase.map(degree => letters[degree]).join(' '))
-    const pair = { label: '随机音序 · ' + names.join(' → '), phrases: [a, a, b, b] }
+    const pair: ShuffleSegment = { label: '随机音序 · ' + names.join(' → '), trainingCue: '训练音高', phrases: [a, a, b, b] }
     if (fixedFirst) segments.push(pair, harmony)
     else segments.push(harmony, pair)
   }

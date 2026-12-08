@@ -17,6 +17,7 @@ test('每轮交替播放随机音序和四章听例，每组两遍，显示音�
       for (const [i, segment] of round.entries()) {
         if ((i % 2 === 0) === fixedFirst) {
           const [a, b, c, d] = segment.phrases
+          assert.equal(segment.trainingCue, '训练音高')
           assert.deepEqual(a, b)
           assert.deepEqual(c, d)
           assert.deepEqual(a.slice(0, -1), c.slice(0, -1))
@@ -30,6 +31,7 @@ test('每轮交替播放随机音序和四章听例，每组两遍，显示音�
           pairs.push(segment.label)
         } else {
           const section = harmonySections.find(section => segment.label.startsWith(section.title + ' · '))
+          assert.equal(segment.trainingCue, section.title === '音程' ? '训练音程' : '训练和弦')
           const original = section.examples.find(example => segment.label === section.title + ' · ' + example.label)
           assert.deepEqual(segment.phrases, [original.beats])
           chapters.push(section.title)
@@ -91,6 +93,12 @@ test('单音依次弹奏、报字母、复弹，和弦按谱齐奏且切段时�
   const frames = sampleRate * 60 / tempo
   for (const [i, segment] of round.entries()) {
     assert.deepEqual(markers[i], { time: beat * 60 / tempo, label: segment.label })
+    const [trainingFrom, trainingTo] = noteCueRanges[segment.trainingCue]
+    const trainingOffset = Math.round(beat * frames)
+    for (let k = trainingFrom; k < trainingTo; k += 97) {
+      assert.equal(pcm[trainingOffset + k - trainingFrom], Math.round(voice[k] * 32767) || 0, segment.trainingCue)
+    }
+    beat += Math.ceil((trainingTo - trainingFrom + sampleRate * .10) / frames)
     for (const phrase of segment.phrases) {
       for (const [j, notes] of phrase.entries()) {
         const note = notes.reduce((sum, key) => sum + (key - 47) / 70, 0) / notes.length

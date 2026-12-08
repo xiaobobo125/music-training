@@ -4,7 +4,8 @@ import { noteCueRanges } from './noteCueRanges.ts'
 import { noteLabel } from './intervalGenerator.ts'
 import { renderLesson, sampleRate, type Beat } from './listening.ts'
 
-type Segment = { cue?: string; phrases: number[][][]; noteNames?: Record<number, string> }
+export type TrainingCue = '训练音高' | '训练音程' | '训练和弦'
+type Segment = { cue?: string; trainingCue?: TrainingCue; phrases: number[][][]; noteNames?: Record<number, string> }
 
 export function renderSegments(segments: Segment[], piano: Float32Array, voice: Float32Array, tempo: number, speakNotes = false) {
   const beats: Beat[] = []
@@ -37,8 +38,9 @@ export function renderSegments(segments: Segment[], piano: Float32Array, voice: 
     for (let i = 0; i < cueBeats; i++) beats.push({ phrase: [0], index: 0, repeat: 1 })
   }
 
-  for (const { cue, phrases, noteNames } of segments) {
+  for (const { cue, trainingCue, phrases, noteNames } of segments) {
     times.push(beats.length * 60 / tempo)
+    if (trainingCue) addCue(noteCueRanges[trainingCue])
     if (cue) addCue(harmonyCueRanges[cue])
     for (const notes of phrases) {
       const phrase = notes.map(soundFor)
