@@ -1,7 +1,7 @@
 export const letters = ['C', 'D', 'E', 'F', 'G', 'A', 'B', '高音 C']
 export const semitones = [0, 2, 4, 5, 7, 9, 11, 12]
 export const sampleRate = 22050
-export const defaultTempo = 72
+export const defaultTempo = 60
 
 export type Beat = { phrase: number[]; index: number; repeat: number }
 

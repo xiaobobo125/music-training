@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { playScore, stopSound } from '../engine/audioEngine.ts'
-import { semitones } from '../engine/listening.ts'
+import { defaultTempo, semitones } from '../engine/listening.ts'
 
 const rhythmSets = [
   [[1, 1, 1, 1], [1, .5, .5, 1, 1], [.5, .5, 1, 1, 1], [1, 1, .5, .5, 1]],
@@ -20,7 +20,7 @@ function another(previous: number, count: number) {
 export function ScorePractice({ rhythm, complete }: { rhythm: boolean; complete: (correct?: boolean) => void }) {
   const [level, setLevel] = useState(0)
   const [index, setIndex] = useState(() => rhythm ? Math.floor(Math.random() * 4) : 0)
-  const [bpm, setBpm] = useState(72)
+  const [bpm, setBpm] = useState(defaultTempo)
   const [heard, setHeard] = useState(false)
   const [choice, setChoice] = useState<number | null>(null)
   const [revealed, setRevealed] = useState(false)
