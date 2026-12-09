@@ -12,17 +12,44 @@ const fixedPairs = phrases.flatMap((first, i) => {
 
 type ShuffleSegment = { label: string; trainingCue: TrainingCue; phrases: number[][][]; noteNames?: Record<number, string> }
 
-export function makeShuffleRound(random = Math.random, fixedFirst = random() < .5) {
+function createRotation<T>(items: T[]) {
+  let remaining: T[] = []
+  let previous: T | undefined
+  return (random: () => number) => {
+    if (!remaining.length) remaining = [...items]
+    // 新一遍的首项避开上一遍的末项，其余仍等概率抽取。
+    const choices = remaining.length === items.length && items.length > 1
+      ? remaining.filter(item => item !== previous)
+      : remaining
+    const selected = choices[Math.floor(random() * choices.length)]
+    remaining.splice(remaining.indexOf(selected), 1)
+    previous = selected
+    return selected
+  }
+}
+
+export function createShuffleState() {
+  return harmonySections.map(({ title, examples }) => {
+    const names = examples.map(example => example.label.split(' · ')[0])
+    const targets = [...new Set(names)].map(name => ({
+      drawExample: createRotation(examples.filter((_, i) => names[i] === name)),
+    }))
+    return { title, drawTarget: createRotation(targets) }
+  })
+}
+
+export function makeShuffleRound(random = Math.random, fixedFirst = random() < .5, state = createShuffleState()) {
   function draw<T>(pool: T[]) {
     return pool.splice(Math.floor(random() * pool.length), 1)[0]
   }
 
   const fixed = [...fixedPairs]
-  const sections = [...harmonySections]
+  const sections = [...state]
   const segments: ShuffleSegment[] = []
   while (sections.length) {
-    const { title, examples } = draw(sections)
-    const { label, beats, noteNames } = examples[Math.floor(random() * examples.length)]
+    const { title, drawTarget } = draw(sections)
+    const target = drawTarget(random)
+    const { label, beats, noteNames } = target.drawExample(random)
     const harmony: ShuffleSegment = {
       label: title + ' · ' + label,
       trainingCue: title === '音程' ? '训练音程' : '训练和弦',
@@ -46,8 +73,8 @@ export function makeShuffleRound(random = Math.random, fixedFirst = random() < .
   return segments
 }
 
-export function renderShuffle(piano: Float32Array, voice: Float32Array, tempo: number, fixedFirst?: boolean) {
-  const segments = makeShuffleRound(Math.random, fixedFirst)
+export function renderShuffle(piano: Float32Array, voice: Float32Array, tempo: number, fixedFirst?: boolean, state?: ReturnType<typeof createShuffleState>) {
+  const segments = makeShuffleRound(Math.random, fixedFirst, state)
   const { wav, times } = renderSegments(segments, piano, voice, tempo, true)
   return { wav, markers: segments.map(({ label }, i) => ({ time: times[i], label })) }
 }

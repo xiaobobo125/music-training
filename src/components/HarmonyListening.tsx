@@ -4,7 +4,7 @@ import cueUrl from '../engine/harmony-cues.wav?url'
 import noteCueUrl from '../engine/note-cues.wav?url'
 import { harmonySections } from '../engine/harmony.ts'
 import { renderHarmony } from '../engine/harmonyAudio.ts'
-import { renderShuffle } from '../engine/shuffle.ts'
+import { createShuffleState, renderShuffle } from '../engine/shuffle.ts'
 import { defaultTempo, sampleRate } from '../engine/listening.ts'
 import { Icon } from './Visual.tsx'
 
@@ -29,6 +29,7 @@ export function HarmonyListening({ goHome, shuffle = false }: { goHome: () => vo
   const track = useRef<{ url: string; tempo: number; markers: Marker[] } | null>(null)
   const nextRound = useRef<ReturnType<typeof renderShuffle> | null>(null)
   const [fixedFirst] = useState(() => shuffle && Math.random() < .5)
+  const [shuffleState] = useState(() => shuffle ? createShuffleState() : undefined)
   const [sounds, setSounds] = useState<Float32Array[]>()
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
@@ -83,7 +84,7 @@ export function HarmonyListening({ goHome, shuffle = false }: { goHome: () => vo
         const previous = track.current
         const base = previous?.tempo ?? Math.max(48, Math.min(140, bpm))
         const { wav, markers } = shuffle
-          ? (nextRound.current ?? renderShuffle(sounds[0], sounds[1], base, fixedFirst))
+          ? (nextRound.current ?? renderShuffle(sounds[0], sounds[1], base, fixedFirst, shuffleState))
           : renderHarmony(sounds[0], sounds[1], base)
         nextRound.current = null
         const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }))
@@ -137,7 +138,7 @@ export function HarmonyListening({ goHome, shuffle = false }: { goHome: () => vo
     <audio ref={player} loop={!shuffle} onTimeUpdate={sync} onSeeked={sync}
       onPlaying={() => {
         if (shuffle && sounds && track.current && !nextRound.current)
-          nextRound.current = renderShuffle(sounds[0], sounds[1], track.current.tempo, fixedFirst)
+          nextRound.current = renderShuffle(sounds[0], sounds[1], track.current.tempo, fixedFirst, shuffleState)
       }}
       onEnded={() => { if (shuffle && player.current?.ended) void play(tempo, true) }}
       onLoadedMetadata={() => {

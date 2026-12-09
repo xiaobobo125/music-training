@@ -1,11 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { makeShuffleRound, renderShuffle } from '../src/engine/shuffle.ts'
+import { createShuffleState, makeShuffleRound, renderShuffle } from '../src/engine/shuffle.ts'
 import { harmonySections } from '../src/engine/harmony.ts'
 import { noteCueRanges } from '../src/engine/noteCueRanges.ts'
 import { noteLabel } from '../src/engine/intervalGenerator.ts'
 import { letters, sampleRate, semitones } from '../src/engine/listening.ts'
+
+function seededRandom(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+}
 
 test('每轮交替播放随机音序和四章听例，每组两遍，显示音名与琴键一致', () => {
   for (const random of [() => 0, () => .3, () => .99]) {
@@ -44,10 +51,36 @@ test('每轮交替播放随机音序和四章听例，每组两遍，显示音�
   assert.notDeepEqual(makeShuffleRound(() => .2, true), makeShuffleRound(() => .8, true))
 })
 
+test('各章跨轮覆盖所有听辨目标，同一目标轮换具体听例，轮换交界处避开重复', () => {
+  function assertRotation(actual, expected) {
+    assert.ok(actual.length >= 2 * expected.size)
+    for (let start = 0; start + expected.size <= actual.length; start += expected.size) {
+      assert.deepEqual(new Set(actual.slice(start, start + expected.size)), expected)
+      if (start > 0) assert.notEqual(actual[start], actual[start - 1])
+    }
+  }
+  const state = createShuffleState()
+  const random = seededRandom(41)
+  const count = Math.max(...harmonySections.map(section => section.examples.length)) * 2
+  const rounds = Array.from({ length: count }, () => makeShuffleRound(random, true, state))
+  for (const { title, examples } of harmonySections) {
+    const prefix = title + ' · '
+    const played = rounds.map(round => round.find(segment => segment.label.startsWith(prefix)).label.slice(prefix.length))
+    const targetOf = label => label.split(' · ')[0]
+    const targets = new Set(examples.map(example => targetOf(example.label)))
+    assertRotation(played.map(targetOf), targets)
+    for (const target of targets) {
+      const variants = examples.map(example => example.label).filter(label => targetOf(label) === target)
+      assertRotation(played.filter(label => targetOf(label) === target), new Set(variants))
+    }
+  }
+})
+
 test('同一组长乐句能抽到不同音序，即使抽中原排列也会打乱', () => {
   const firstPhrase = value => {
+    // 固定章节、听辨目标、具体听例和长乐句模板，只改变音高排列。
     let draws = 0
-    const random = () => ++draws <= 3 ? .99 : value
+    const random = () => ++draws <= 4 ? .99 : value
     return makeShuffleRound(random, true)[0].phrases[0].slice(0, 8).flat()
   }
   const scale = semitones.map(n => 60 + n)
@@ -60,13 +93,15 @@ test('同一组长乐句能抽到不同音序，即使抽中原排列也会打�
 })
 
 test('和弦分解按三度叠置读出升降音名', () => {
+  const state = createShuffleState()
   const examples = harmonySections.find(section => section.title === '和弦性质').examples
+  const chords = Array.from({ length: examples.length }, () =>
+    makeShuffleRound(() => .4, true, state).find(segment => segment.label.startsWith('和弦性质 · ')))
   for (const [name, key, spoken] of [
     ['小三和弦 · 根音 C4', 63, 'E♭'], ['减三和弦 · 根音 F4', 71, 'C♭'],
     ['增三和弦 · 根音 C4', 68, 'G♯'], ['属七和弦 · 根音 F4', 75, 'E♭'],
   ]) {
-    const fraction = (examples.findIndex(example => example.label === name) + .5) / examples.length
-    const example = makeShuffleRound(() => fraction).find(segment => segment.label === '和弦性质 · ' + name)
+    const example = chords.find(segment => segment.label === '和弦性质 · ' + name)
     assert.ok(example, name)
     assert.equal(example.noteNames?.[key] ?? noteLabel(key).replace(/\d+$/, ''), spoken)
   }
