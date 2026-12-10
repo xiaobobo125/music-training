@@ -35,6 +35,7 @@ export function TrainingHub({ open }: { open: (page: TrainingEntry) => void }) {
     <h1>训练台</h1>
     <section className="hub-section"><h2>按课程练</h2>
       <a className="course-row" href="#course"><span><strong>视唱练耳与基础乐理</strong><small>从音高、节拍到旋律听写、和弦与和声应用</small></span><Icon name="arrow" size={16} /></a>
+      <a className="course-row" href="#course/5"><span><strong>全调性和弦与音程</strong><small>查各调的级数和弦，练习构写组成音、反推和弦名称与辨认音程</small></span><Icon name="arrow" size={16} /></a>
     </section>
     {sections.map(({ title, entries }) => <section className="hub-section" key={title}>
       <h2>{title}</h2>

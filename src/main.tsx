@@ -147,7 +147,7 @@ function App() {
       {page === 'pitch' && <CourseLinks items={['keys', 'staff', 'scales']} />}
       {page === 'rhythm' && <CourseLinks items={['beats', 'rhythmRead', 'transcription']} />}
       {page === 'sight' && <CourseLinks items={['transpose', 'staff']} />}
-      {page === 'harmony' && <CourseLinks items={['quality', 'inversion', 'structure', 'cadence', 'arranging']} />}
+      {page === 'harmony' && <CourseLinks items={['quality', 'inversion', 'structure', 'chordConstruction', 'chordRecognition', 'diatonicChords', 'intervalRelations', 'cadence', 'arranging']} />}
       {page === 'stats' && <Statistics group={group} choose={setMode} stats={stats} />}
       {page === 'stats' && <CourseStatistics />}
       {page === 'continuous' && <ContinuousTraining goHome={() => navigate('home')} />}

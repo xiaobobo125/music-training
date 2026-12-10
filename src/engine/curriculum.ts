@@ -1,26 +1,35 @@
 import { intervalEndLabel, names, noteLabel } from './intervalGenerator.ts'
-import { qualities } from './harmony.ts'
+import {
+  chordQualities, diatonicChord, intervalDefinitions, intervalEarOptions, scaleModeNames, scaleModesFor, scaleSteps,
+  spelledMidi, spellChord, spellInterval, spellScale, spellScaleFrom,
+  tonalities, type HarmonySettings, type SpelledNote,
+} from './harmonyTheory.ts'
 
 export const topics = {
   direction: '音高方向', keys: '音名、唱名与琴键', beats: '小节补拍', written: '读谱与构写音程',
   rhythmRead: '节奏与演奏记号', staff: '五线谱定位', scales: '构建音阶', simultaneous: '和声音程盲听',
   melody: '旋律听写', transpose: '多调视唱', quality: '和弦性质盲听', inversion: '和弦转位盲听',
-  structure: '和弦构成', cadence: '功能与终止式', arranging: '旋律配和声', transcription: '短句扒谱',
+  structure: '和弦构成', chordConstruction: '和弦名称推导组成音', chordRecognition: '组成音反推和弦名称',
+  diatonicChords: '调内各级和弦', intervalRelations: '全音程听辨与构写', cadence: '功能与终止式', arranging: '旋律配和声', transcription: '短句扒谱',
 } as const
 export type Topic = keyof typeof topics
 export const courseStages: { title: string; lessons: string; topics: Topic[] }[] = [
   { title: '音高与节拍入门', lessons: '第 1–17 课', topics: ['direction', 'keys', 'beats', 'written'] },
   { title: '节奏、调式与识谱', lessons: '第 18–27 课', topics: ['rhythmRead', 'staff', 'scales'] },
-  { title: '和声音程与短旋律', lessons: '第 28–36 课', topics: ['simultaneous', 'melody'] },
+  { title: '和声音程与短旋律', lessons: '第 28–36 课', topics: ['simultaneous', 'intervalRelations', 'melody'] },
   { title: '多调号视唱与听写', lessons: '第 37–49 课', topics: ['transpose', 'scales', 'melody'] },
-  { title: '和弦性质与转位', lessons: '第 50–65 课', topics: ['quality', 'inversion', 'structure', 'transcription'] },
+  { title: '全调性和弦与音程', lessons: '调号、和弦公式与音程系统', topics: ['quality', 'inversion', 'structure', 'diatonicChords', 'chordConstruction', 'chordRecognition', 'intervalRelations', 'transcription'] },
 ]
 export const levels: Partial<Record<Topic, string[]>> = {
   keys: ['简谱找琴键', '音名找音级'], written: ['辨认音程', '写出冠音'],
   melody: ['三音 · C 大调', '四音 · 自然大小调', '五音 · 多调式'],
-  transpose: ['自然大小调', '和声与旋律调式'], quality: ['大三与小三', '四种三和弦', '七和弦'],
+  transpose: ['自然大小调', '和声与旋律调式'], quality: ['大三与小三', '四种三和弦', '七和弦', '扩展与变化和弦'],
   inversion: ['三和弦', '七和弦'], rhythmRead: ['节奏型', '读谱记号'],
   scales: ['大小调音阶', '关系大小调', '五声调式'],
+  diatonicChords: ['三和弦', '七和弦', '九和弦', '十一和弦', '十三和弦'],
+  chordConstruction: ['三和弦、挂留与强力和弦', '六和弦与七和弦', '扩展与变化和弦', '斜杠和弦与低音'],
+  chordRecognition: ['三和弦、挂留与强力和弦', '六和弦与七和弦', '扩展与变化和弦', '斜杠和弦与低音'],
+  intervalRelations: ['旋律音程听辨', '和声音程听辨', '读音名辨音程', '按音程构写目标音'],
 }
 export type Tone = { key: number; at: number; duration?: number; volume?: number }
 export type Staff = { clef: '高音' | '低音'; notes: string[]; signature?: string[] }
@@ -30,38 +39,25 @@ export type Question = {
   inputScale?: number[]; rhythm?: number[]; tempo?: number; freeLength?: boolean
   comparisons?: { label: string; audio: Tone[]; description?: string }[]
   selfCheck?: boolean
+  multiSelect?: boolean
+  textInput?: boolean
 }
 
 const pick = <T,>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)]
 const count = (n: number) => Array.from({ length: n }, (_, i) => i)
 const letters = 'CDEFGAB'
-const natural = [0, 2, 4, 5, 7, 9, 11]
 const solfege = ['do', 're', 'mi', 'fa', 'sol', 'la', 'si']
 const degrees = count(7).map(i => String(i + 1))
 export const pianoNames = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 export function noteNumber(name: string) {
-  const match = /^([A-G])([♭♯]*)(\d)$/.exec(name)!
-  const alter = [...match[2]].reduce((n, accidental) => n + (accidental === '♯' ? 1 : -1), 0)
-  return (Number(match[3]) + 1) * 12 + natural[letters.indexOf(match[1])] + alter
+  return spelledMidi(name.slice(0,-1), Number(name.slice(-1)))
 }
 const plain = (s: string) => s.replace(/\d$/, '')
-const major = [0, 2, 4, 5, 7, 9, 11]
-const minor = [0, 2, 3, 5, 7, 8, 10]
-const modes = [
-  { name: '自然大调', steps: major }, { name: '自然小调', steps: minor },
-  { name: '和声小调', steps: [0, 2, 3, 5, 7, 8, 11] },
-  { name: '旋律小调上行', steps: [0, 2, 3, 5, 7, 9, 11] },
-  { name: '和声大调', steps: [0, 2, 4, 5, 7, 8, 11] },
-  { name: '旋律大调下行', steps: [0, 2, 4, 5, 7, 8, 10] },
-]
+const major = scaleSteps.major
+const modes = (['major', 'naturalMinor', 'harmonicMinor', 'melodicMinor', 'harmonicMajor', 'melodicMajor'] as const)
+  .map(mode => ({ name: scaleModeNames[mode], steps: scaleSteps[mode] }))
 function scale(root: string, steps: number[]) {
-  const first = letters.indexOf(root[0])
-  return steps.map((step, i) => {
-    const letter = first + i
-    const base = letters[letter % 7] + (Number(root.slice(-1)) + Math.floor(letter / 7))
-    const alter = noteNumber(root) + step - noteNumber(base)
-    return base[0] + (alter < 0 ? '♭' : '♯').repeat(Math.abs(alter)) + base.slice(-1)
-  })
+  return spellScaleFrom(plain(root), Number(root.slice(-1)), steps).map(note => note.name + note.octave)
 }
 const roots = ['C4', 'G4', 'F4']
 const single = (prompt: string, options: string[], answer: string, explanation: string): Question =>
@@ -91,6 +87,119 @@ function writtenInterval(level: number): Question {
   return { ...single(level ? '从 ' + root + ' 向上构写' + name + '，选出冠音的正确拼写。' : '从左到右读谱，两个音构成什么音程？',
     [...new Set([...alternatives, correct])], correct, root + ' 到 ' + end + ' 是' + name + '，相距 ' + distance + ' 个半音。'),
     staff: { clef: '高音', notes: level ? [root] : [root, end] }, demo: tune([noteNumber(root), noteNumber(end)]) }
+}
+
+const groupByLevel = ['triad', 'seventh', 'extended'] as const
+function practiceScale({ key, mode, degree }: HarmonySettings) {
+  const availableKeys = mode ? tonalities.filter(item => scaleModesFor(item).includes(mode)) : tonalities
+  const tonality = key ?? pick(availableKeys)
+  const forms = scaleModesFor(tonality)
+  const form = mode && forms.includes(mode) ? mode : pick(forms)
+  const notes = spellScale(tonality, form)
+  const index = degree ?? pick(count(7))
+  return { label: tonality.tonic + scaleModeNames[form], notes, index, root: notes[index] }
+}
+
+function shuffled<T>(items: T[]) {
+  const result = [...items]
+  for (let i = result.length - 1; i > 0; i--) {
+    const other = Math.floor(Math.random() * (i + 1))
+    const swap = result[i]
+    result[i] = result[other]
+    result[other] = swap
+  }
+  return result
+}
+function optionsWith(answer: string, candidates: string[]) {
+  const others = [...new Set(candidates)].filter(value => value !== answer)
+  return shuffled([answer, ...shuffled(others).slice(0, 5)])
+}
+const noteNames = (notes: SpelledNote[]) => notes.map(note => note.name)
+function buildChord(prompt: string, notes: SpelledNote[], scale: SpelledNote[], explanation: string): Question {
+  const answer = [...new Set(noteNames(notes))]
+  const spellings = [...noteNames(scale), ...answer]
+  const options = [...letters].flatMap(letter =>
+    [...new Set([letter + '♭', letter, letter + '♯', ...spellings.filter(name => name[0] === letter)])])
+  return { prompt, options, answer, multiSelect: true, textInput: true, explanation,
+    demo: together(notes.map(note => note.midi)) }
+}
+function chordQuestion(topic: Topic, level: number, settings: HarmonySettings): Question {
+  const scale = practiceScale(settings)
+  const { root, index } = scale
+  if (topic === 'diatonicChords') {
+    const chord = diatonicChord(scale.notes, index, level + 3)
+    const degree = '第 ' + (index + 1) + ' 级（' + chord.roman + '）'
+    const prompt = scale.label + '的' + degree + '，' + chord.label + '。写出从根音到最高扩展音的全部组成音。'
+    const scaleDegrees = chord.notes.map((_, i) => (index + i * 2) % 7 + 1)
+    return buildChord(prompt, chord.notes, scale.notes, '按本调音级 ' + scaleDegrees.join('–') + ' 隔级取音，得到 ' +
+      noteNames(chord.notes).join('–') + '。相对根音的公式为 ' + chord.formula + '。')
+  }
+  if (level === 3) {
+    const chord = diatonicChord(scale.notes, index, pick([3, 4]))
+    const upper = noteNames(chord.notes)
+    const inversion = Math.random() < .5
+    const bass = pick(scale.notes.filter(note => note.name !== root.name && upper.includes(note.name) === inversion))
+    const drop = 1 + Math.floor((bass.midi - root.midi) / 12)
+    const sounding = [{ name: bass.name, midi: bass.midi - 12 * drop, octave: bass.octave - drop }, ...chord.notes]
+    const name = chord.label + '/' + bass.name
+    const explanation = '斜杠左侧 ' + chord.label + ' 由 ' + upper.join('–') + ' 构成。右侧 ' + bass.name +
+      (inversion ? ' 是移到最低声部的和弦音。' : ' 是额外指定的低音。')
+    if (topic === 'chordConstruction') return buildChord(scale.label + '中，' + name +
+      ' 实际演奏哪些不同的音名？计入指定的低音，重复音只填一次。', sounding, scale.notes, explanation)
+    const others = scale.notes.map(n => chord.label + '/' + n.name).concat(
+      chordQualities.filter(c => c.group === (chord.notes.length === 3 ? 'triad' : 'seventh'))
+        .map(c => root.name + c.symbol + '/' + bass.name))
+    return { ...single(scale.label + '中，低音为 ' + bass.name + '，上方声部从根音开始为 ' + upper.join('–') + '。选出斜杠和弦记号。',
+      optionsWith(name, others), name, explanation), demo: together(sounding.map(n => n.midi)) }
+  }
+  const pool = chordQualities.filter(chord => chord.group === groupByLevel[level])
+  const diatonic = level < 2 && Math.random() < .5 ? diatonicChord(scale.notes, index, level + 3) : undefined
+  const chord = pool.find(item => item.formula === diatonic?.formula) ?? pick(pool)
+  const notes = spellChord(root, chord)
+  const fullName = root.name + chord.symbol
+  const answer = noteNames(notes)
+  const chromatic = answer.filter(note => !scale.notes.some(member => member.name === note))
+  const explanation = fullName + '（' + chord.name + '）以 ' + root.name + ' 为根音，按 ' + chord.formula + ' 得到 ' + answer.join('–') + '。' +
+    (chromatic.length ? chromatic.join('、') + ' 是本调音阶以外的音。' : '每个组成音都在本调音阶内。')
+  const context = '调性为 ' + scale.label + '，根音取第 ' + (index + 1) + ' 级。'
+  if (topic === 'chordConstruction') {
+    return buildChord(context + '按符号写出 ' + fullName + '（' + chord.name + '）的全部组成音。', notes, scale.notes, explanation)
+  }
+  return { ...single(context + '从根音起，' + answer.join('–') + ' 构成哪个和弦？',
+    optionsWith(fullName, pool.map(item => root.name + item.symbol)), fullName, explanation), demo: together(notes.map(note => note.midi)) }
+}
+
+const withOctave = (note: SpelledNote) => note.name + note.octave
+function intervalQuestion(level: number, settings: HarmonySettings): Question {
+  const scale = practiceScale(settings)
+  const ear = level < 2
+  const interval = pick(ear ? intervalEarOptions() : intervalDefinitions)
+  const direction = Math.random() < .5 ? 1 : -1
+  const root = { ...scale.root, octave: scale.root.octave + 1, midi: scale.root.midi + 12 }
+  const end = spellInterval(root, interval, direction)
+  const keys = [root.midi, end.midi]
+  const pair = withOctave(root) + ' → ' + withOctave(end)
+  const travel = direction === 1 ? '向上' : '向下'
+  const explanation = pair + ' 包含 ' + interval.degree + ' 个字母位置，相距 ' + interval.semitones + ' 个半音，写作' + interval.name + '。'
+  const demo = tune(keys)
+  if (ear) {
+    const audio = level === 0 ? keys.map((key, i) => ({ key, at: .75 * i })) : together([...new Set(keys)])
+    return { ...single(level === 0 ? '听这两个先后演奏的音，判断音程大小。' : '听齐奏，判断两个音的音程大小。',
+      optionsWith(interval.earName, intervalEarOptions().map(item => item.earName)), interval.earName, explanation), audio, demo }
+  }
+  if (level === 2) {
+    const nearby = intervalDefinitions.filter(item => Math.abs(item.degree - interval.degree) <= 1)
+    return { ...single('调性为 ' + scale.label + '。' + pair + ' 按谱面拼写是什么音程？',
+      optionsWith(interval.name, nearby.map(item => item.name)), interval.name, explanation), demo }
+  }
+  const target = withOctave(end)
+  const alternatives = intervalDefinitions.map(item => withOctave(spellInterval(root, item, direction)))
+  const options = optionsWith(target, alternatives)
+  // 同名音跨八度时仍需区分单音程和复音程。
+  const otherOctave = end.name + (end.octave + (interval.degree <= 7 ? direction : -direction))
+  if (!options.includes(otherOctave)) options.splice(options.indexOf(target), 0, otherOctave)
+  return { ...single('从 ' + withOctave(root) + ' ' + travel + '构写' + interval.name + '，请选目标音及其八度。',
+    shuffled(options), target, explanation), demo }
 }
 
 function melody(level: number, sight: boolean, free: boolean): Question {
@@ -124,7 +233,7 @@ function melody(level: number, sight: boolean, free: boolean): Question {
     options: degrees, answer, explanation, audio: demo, reference: together([keys[0]]), inputScale: keys, freeLength: free, rhythm: free ? beats : undefined, tempo: free ? tempo : undefined }
 }
 
-function toneQuestion(topic: Topic, level: number): Question {
+function toneQuestion(topic: Topic, level: number, settings: HarmonySettings): Question {
   const root = pick([53, 55, 57, 60, 62, 65])
   if (topic === 'direction') {
     const delta = pick([-1, 0, 1]) * pick([2, 3, 4, 5, 7])
@@ -138,15 +247,31 @@ function toneQuestion(topic: Topic, level: number): Question {
     return { ...single('两个音同时响，它们构成什么音程？', distances.map(n => names[n]), names[d], noteLabel(root) + ' 与 ' + intervalEndLabel(root, d)),
       audio: together([root, root + d]), demo: tune([root, root + d]) }
   }
-  const pool = topic === 'inversion' ? qualities.slice(level ? 4 : 0, level ? 7 : 2) :
-    level === 2 ? qualities.slice(4) : qualities.slice(0, level ? 4 : 2)
-  const [quality, offsets] = pick(pool)
-  const index = topic === 'inversion' ? pick(count(offsets.length)) : 0
-  const keys = invert(offsets.map(n => root + n), index)
-  return { ...single(topic === 'quality' ? '齐奏和弦是什么性质？' : '根音 ' + noteLabel(root) + '，' + quality + '。请听低音判断转位。',
-    topic === 'quality' ? pool.map(([name]) => name) : inversionNames.slice(0, keys.length),
-    topic === 'quality' ? quality : inversionNames[index], '根音 ' + noteLabel(root) + '，低音 ' + noteLabel(keys[0]) + '。' + quality + ' · ' + inversionNames[index]),
-    audio: together(keys), demo: tune(keys) }
+  const scale = practiceScale(settings)
+  const chordRoot = scale.root
+  const triads = chordQualities.filter(item => ['', 'm', 'dim', 'aug'].includes(item.symbol))
+  const sevenths = chordQualities.filter(item => item.group === 'seventh' && item.tones[1].degree === 3 && item.tones[item.tones.length - 1].degree === 7)
+  const pool = topic === 'inversion' ? (level ? sevenths : triads) : [
+    triads.slice(0, 2), triads, sevenths, chordQualities.filter(item => item.group === 'extended'),
+  ][level]
+  const quality = pick(pool)
+  const chord = spellChord(chordRoot, quality)
+  const index = topic === 'inversion' ? pick(count(chord.length)) : 0
+  const voiced = [...chord.slice(index), ...chord.slice(0, index).map(note => ({ ...note, midi: note.midi + 12 }))]
+  const ordered = voiced.map(note => note.midi)
+  const selectedRoot = chordRoot.name + quality.symbol
+  if (topic === 'quality') return {
+    ...single('听齐奏和弦，判断它的性质。', pool.map(item => item.name), quality.name,
+      selectedRoot + '是' + quality.name + '，公式为 ' + quality.formula + '，组成音是 ' + noteNames(chord).join('、') + '。'),
+    audio: together(chord.map(note => note.midi)), demo: tune(chord.map(note => note.midi)),
+  }
+  const bass = voiced[0]
+  return {
+    ...single(scale.label + '中，' + selectedRoot + '。听低音判断和弦转位。',
+      inversionNames.slice(0, chord.length), inversionNames[index],
+      selectedRoot + '由 ' + noteNames(chord).join('、') + ' 构成，低音为 ' + bass.name + '，属于' + inversionNames[index] + '。'),
+    audio: together(ordered), demo: tune(ordered),
+  }
 }
 
 const rhythmPatterns = [
@@ -263,15 +388,32 @@ function harmonyApplication(compare: boolean): Question {
       { label: p.name + ' · 低音', audio: score(p.chords.map(c => [c[0]])) }]) }
 }
 
-export function makeQuestion(topic: Topic, level = 0): Question {
+export function makeQuestion(topic: Topic, level = 0, settings: HarmonySettings = {}): Question {
   if (topic === 'melody' || topic === 'transpose' || topic === 'transcription')
     return melody(topic === 'transpose' ? level + 1 : topic === 'transcription' ? 2 : level, topic === 'transpose', topic === 'transcription')
-  if (topic === 'direction' || topic === 'quality' || topic === 'inversion' || topic === 'simultaneous') return toneQuestion(topic, level)
+  if (topic === 'chordConstruction' || topic === 'chordRecognition' || topic === 'diatonicChords') return chordQuestion(topic, level, settings)
+  if (topic === 'intervalRelations') return intervalQuestion(level, settings)
+  if (topic === 'direction' || topic === 'quality' || topic === 'inversion' || topic === 'simultaneous') return toneQuestion(topic, level, settings)
   if (topic === 'cadence' || topic === 'arranging') return harmonyApplication(topic === 'arranging')
   return theory(topic, level)
 }
 
+export function parseNoteAnswer(value: string) {
+  return value.trim().split(/[\s,，、;；/|–—-]+/).filter(Boolean).map(token => {
+    const match = /^([a-g])([b#♭♯＃𝄪𝄫x]*)(?:\d+)?$/iu.exec(token)
+    if (!match) return token
+    const marks = match[2].replace(/b/g, '♭').replace(/[#＃]/g, '♯').replace(/[𝄪x]/gu, '♯♯').replace(/𝄫/gu, '♭♭')
+    return match[1].toUpperCase() + marks
+  })
+}
+
 export function compareAnswer(question: Question, input: string[], beats: number[] = [], tempo?: number) {
+  if (question.multiSelect) {
+    const expected = new Set(question.answer)
+    const actual = new Set(input)
+    const correct = expected.size === input.length && expected.size === actual.size && [...expected].every(note => actual.has(note))
+    return { correct: correct && question.tempo === tempo, differences: correct ? [] : [0] }
+  }
   const differences = count(Math.max(question.answer.length, input.length)).filter(i =>
     question.answer[i] !== input[i] || (question.rhythm && question.rhythm[i] !== beats[i]))
   return { correct: differences.length === 0 && question.tempo === tempo, differences }
